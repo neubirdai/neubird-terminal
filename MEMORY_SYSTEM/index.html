@@ -1762,7 +1762,7 @@ ace.tool_learnings       — tool syntax error patterns keyed by tool_name
 </tr>
 <tr>
 <td>Tools (exclusive — no <code>*</code>)</td>
-<td><code>load_relevant_learnings</code>, <code>search_prompts</code>, <code>save_learnings</code>, <code>update_memory</code>, <code>list_charts</code>, <code>emit_table</code>, <code>code_exec</code>, <code>get_skill</code></td>
+<td><code>load_relevant_learnings</code>, <code>recall_similar_past_investigations</code>, <code>save_learnings</code>, <code>update_memory</code>, <code>list_charts</code>, <code>emit_table</code>, <code>code_exec</code>, <code>get_skill</code></td>
 </tr>
 <tr>
 <td>Skills</td>
@@ -1788,7 +1788,7 @@ ace.tool_learnings       — tool syntax error patterns keyed by tool_name
 <p><strong>Memory workflow:</strong></p>
 <ol>
 <li>Calls <code>load_relevant_learnings</code> for each type at the start of an investigation</li>
-<li>Searches past investigation history via <code>search_prompts</code></li>
+<li>Searches past investigation history via <code>recall_similar_past_investigations</code></li>
 <li>Detects gaps: investigations with no <code>save_learnings</code> call = unresolved knowledge</li>
 <li>Saves new learnings inline via <code>save_learnings</code></li>
 <li>On user correction: <code>load_relevant_learnings</code> → <code>update_memory</code> (delete) → <code>save_learnings</code> (new)</li>
