@@ -514,6 +514,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Prerequisites">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#optional-use-your-own-llm-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional: use your own LLM credentials
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1154,6 +1171,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Prerequisites">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#optional-use-your-own-llm-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional: use your own LLM credentials
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1254,8 +1288,17 @@
 <p>NeuBird Terminal is distributed as a single binary. Choose the method that suits your environment.</p>
 <hr />
 <h2 id="prerequisites">Prerequisites</h2>
-<p>NeuBird Terminal uses your own LLM credentials — it does not ship with a key.
-Set <strong>one</strong> of the following before launching it.</p>
+<p>You need a NeuBird account on your organization's deployment
+(<code>https://yourcompany.app.neubird.ai</code>). Ask your administrator if you do not
+have one. Connections to your telemetry sources are configured there, not in
+the terminal.</p>
+<p>You do not need your own LLM key. After you sign in, NeuBird Terminal loads
+the model settings from your deployment, so it uses the same model provider as
+the web app.</p>
+<h3 id="optional-use-your-own-llm-credentials">Optional: use your own LLM credentials</h3>
+<p>To send the Terminal's model calls to your own provider account instead, set
+<strong>one</strong> of the following before launching it. Values you set locally take
+precedence over the ones your deployment provides.</p>
 <p><strong>Anthropic:</strong></p>
 <pre><code class="language-bash">export ANTHROPIC_API_KEY=sk-ant-...
 </code></pre>
@@ -1266,13 +1309,8 @@ export BEDROCK_AWS_REGION=us-west-2      # default
 </code></pre>
 <p>Or, with token-based authentication, <code>BEDROCK_API_KEY</code> instead of the two
 access-key variables.</p>
-<p>The provider is auto-detected from whichever credentials are present; set
-<code>LLM_PROVIDER</code> to <code>anthropic</code> or <code>bedrock</code> to choose explicitly. See
+<p>Set <code>LLM_PROVIDER</code> to <code>anthropic</code> or <code>bedrock</code> to choose explicitly. See
 <a href="../../configuration/env-vars/">Environment Variables</a> for the full list.</p>
-<p>You also need a NeuBird account on your organization's deployment
-(<code>https://yourcompany.app.neubird.ai</code>) — ask your administrator if you do not
-have one. Connections to your telemetry sources are configured there, not in
-the terminal.</p>
 <hr />
 <h2 id="homebrew-macos-linux">Homebrew (macOS / Linux)</h2>
 <pre><code class="language-bash">brew install neubirdai/tap/neubird-terminal

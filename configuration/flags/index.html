@@ -1119,18 +1119,46 @@
 </thead>
 <tbody>
 <tr>
+<td><code>--ace-url</code></td>
+<td>—</td>
+<td>string</td>
+<td>—</td>
+<td>ACE's own address (<code>/ace</code> is added automatically), for <code>--direct</code> logins where ACE is on a separate NodePort or LoadBalancer from Raven.</td>
+</tr>
+<tr>
+<td><code>--direct</code></td>
+<td>—</td>
+<td>bool</td>
+<td>—</td>
+<td>Connect straight to Raven with no ingress in front (self-managed NodePort or LoadBalancer installs). Skips the <code>/api</code> suffix added for ingress-fronted deployments, and is saved with the login.</td>
+</tr>
+<tr>
+<td><code>--no-tui</code></td>
+<td>—</td>
+<td>bool</td>
+<td>—</td>
+<td>Exit after signing in instead of opening the terminal UI. A login with <code>--username</code>/<code>--password</code> or the environment variables already exits without it.</td>
+</tr>
+<tr>
 <td><code>--password</code></td>
 <td><code>-p</code></td>
 <td>string</td>
 <td>—</td>
-<td>Password. Prompted interactively if omitted.</td>
+<td>Password. Falls back to <code>NEUBIRD_PASSWORD</code>, then to an interactive prompt.</td>
+</tr>
+<tr>
+<td><code>--sso</code></td>
+<td>—</td>
+<td>bool</td>
+<td>—</td>
+<td>Sign in through your organization's SSO identity provider in the browser instead of with a password.</td>
 </tr>
 <tr>
 <td><code>--username</code></td>
 <td><code>-u</code></td>
 <td>string</td>
 <td>—</td>
-<td>Username or email address. Prompted interactively if omitted.</td>
+<td>Username or email address. Falls back to <code>NEUBIRD_USERNAME</code>, then to an interactive prompt.</td>
 </tr>
 </tbody>
 </table>

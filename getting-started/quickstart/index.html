@@ -1186,18 +1186,27 @@
 
 <h1 id="quickstart">Quickstart</h1>
 <p>This guide walks you through connecting NeuBird Terminal to your account and running your first investigation.</p>
-<p>Before you start, make sure you have set an <code>ANTHROPIC_API_KEY</code> or Bedrock
-credentials, and that you know your deployment URL. See
+<p>Before you start, make sure you have a NeuBird account and know your
+deployment URL. You do not need your own LLM key: the Terminal uses your
+deployment's model settings after you sign in. See
 <a href="../installation/#prerequisites">Installation → Prerequisites</a>.</p>
 <p><img alt="NeuBird welcome screen with investigation tiles" src="../../assets/screenshots/health-check-welcome-tiles.svg" /></p>
 <hr />
 <h2 id="step-1-log-in">Step 1: Log in</h2>
+<p>If your organization signs in with SSO (Okta, Entra ID, Google and so on),
+add <code>--sso</code>. NeuBird opens your browser to your identity provider and finishes
+the sign-in when you return:</p>
+<pre><code class="language-bash">neubird login https://yourcompany.app.neubird.ai --sso
+</code></pre>
+<p>To sign in with an email and password instead, leave out <code>--sso</code>. NeuBird
+prompts for both:</p>
 <pre><code class="language-bash">neubird login https://yourcompany.app.neubird.ai
 </code></pre>
-<p>NeuBird prompts for your email and password:</p>
 <pre><code class="language-text">Username/Email: alice@yourcompany.com
 Password: ********
 </code></pre>
+<p>You can also just run <code>neubird</code>. The first time, it asks for your deployment
+URL and lets you pick <strong>SSO</strong> or <strong>email and password</strong>.</p>
 <p>Your credentials are saved locally. You only need to log in once.</p>
 <hr />
 <h2 id="step-2-launch">Step 2: Launch</h2>
