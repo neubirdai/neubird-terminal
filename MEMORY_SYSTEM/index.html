@@ -1355,6 +1355,133 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#memory-v2-verified-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory v2: Verified Notes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Memory v2: Verified Notes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#turning-it-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Turning it on
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#notes-and-claims" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes and claims
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#writing-the-end-of-run-pass" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Writing: the end-of-run pass
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-ace-checks-before-storing-a-claim" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What ACE checks before storing a claim
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#claim-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Claim lifecycle
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#memoryclaimreviewer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MemoryClaimReviewer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#serving" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Serving
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tool-hints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tool hints
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ace-tables-and-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ACE tables and tools
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#known-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Known limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#key-design-decisions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1399,6 +1526,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#memory-v2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory v2
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1422,14 +1560,15 @@
 
 
 <h1 id="memory-system-how-falcon-learns-and-remembers">Memory System — How Falcon Learns and Remembers</h1>
-<p>This document explains how Falcon accumulates knowledge across investigations — from raw capture by agents to background assimilation into a searchable, vector-backed memory store.</p>
+<p>This document explains how Falcon accumulates knowledge across investigations. There are two long-term stores: learnings, captured during a run and assimilated into a searchable, vector-backed store, and Memory v2 notes, written after a run and served only once a program has proved each claim again.</p>
 <hr />
 <h2 id="overview">Overview</h2>
-<p>Falcon uses a <strong>two-phase memory architecture</strong> to turn observations from investigations into durable, reusable knowledge:</p>
+<p>Learnings use a <strong>two-phase memory architecture</strong> to turn observations from investigations into durable, reusable knowledge:</p>
 <ol>
 <li><strong>Raw capture</strong> — agents write learnings in real-time during investigations</li>
 <li><strong>Assimilation</strong> — a background job consolidates and embeds raw learnings into a searchable store</li>
 </ol>
+<p><a href="#memory-v2-verified-notes">Memory v2</a> runs beside it, for agents that opt in. It keeps facts about where a project's data lives and how to read it, each with a Starlark program that re-tests it, and shows a fact to later investigations only after the program keeps passing and a reviewer accepts it.</p>
 <p>Memories are scoped strictly to a project, persist across sessions, and are retrieved at investigation time to guide agents toward better answers.</p>
 <hr />
 <h2 id="short-term-vs-long-term-memory">Short-Term vs Long-Term Memory</h2>
@@ -1446,6 +1585,7 @@
     subgraph long [&quot;Long-term knowledge (ACE, this doc)&quot;]
         RAW[(&quot;Raw tables&lt;br/&gt;sql / user_insights / tool&quot;)]
         ASSIM[(&quot;assimilated_learnings&lt;br/&gt;pgvector, per-project&quot;)]
+        NOTES[(&quot;Memory v2 notes&lt;br/&gt;memory_notes + memory_claims&quot;)]
     end
 
     TURN --&gt; INV --&gt; PRIOR
@@ -1453,9 +1593,11 @@
     INV --&gt;|&quot;save_learnings during run&quot;| RAW
     RAW --&gt;|&quot;MemoryAssimilator (6h cron)&quot;| ASSIM
     ASSIM --&gt;|&quot;load_relevant_learnings +&lt;br/&gt;prompt sections&quot;| INV
+    INV --&gt;|&quot;end-of-run memory pass&quot;| NOTES
+    NOTES --&gt;|&quot;index in agent_memory section +&lt;br/&gt;memory tool view&quot;| INV
     ACEH --&gt;|&quot;next session&quot;| INV
 </code></pre>
-<p>Conversation history answers "what did we say/do before"; the learnings store answers "what do we <em>know</em>" — deduplicated, embedded, and searchable independent of any conversation.</p>
+<p>Conversation history answers "what did we say/do before"; the learnings store answers "what do we <em>know</em>" — deduplicated, embedded, and searchable independent of any conversation. Memory v2 notes answer "where is this project's data and how do we read it", with each claim re-tested by its own program.</p>
 <hr />
 <h2 id="how-memory-reaches-the-model-falcon-runtime">How Memory Reaches the Model (Falcon Runtime)</h2>
 <p>The ACE tools above are only half the story. The falcon side (<code>internal/ai/agent.go</code>) decides when memory is fetched, where it lands, and which agents see which parts.</p>
@@ -1656,7 +1798,7 @@ ace.tool_learnings       — tool syntax error patterns keyed by tool_name
 <p><strong>Search strategy per type:</strong></p>
 <ul>
 <li><strong>SQL</strong> — exact match on <code>schema_table_type</code> (no vector needed)</li>
-<li><strong>User insights</strong> — vector similarity + always-trigger records appended</li>
+<li><strong>User insights</strong> — vector similarity + explicit insights appended</li>
 <li><strong>Tool</strong> — exact match on <code>tool_name</code>, or semantic query when <code>tool_name</code> is omitted</li>
 </ul>
 <p>Pass <code>include_raw=true</code> during assimilation to also see raw rows that haven't been written yet, enabling deduplication within the current batch.</p>
@@ -1716,7 +1858,7 @@ ace.tool_learnings       — tool syntax error patterns keyed by tool_name
 <tbody>
 <tr>
 <td>Model</td>
-<td><code>claude-haiku-4-5</code> (cost-capped at $8/run)</td>
+<td><code>claude-haiku-5-5</code> (cost-capped at $8/run)</td>
 </tr>
 <tr>
 <td>Timeout</td>
@@ -1762,7 +1904,7 @@ ace.tool_learnings       — tool syntax error patterns keyed by tool_name
 </tr>
 <tr>
 <td>Tools (exclusive — no <code>*</code>)</td>
-<td><code>load_relevant_learnings</code>, <code>recall_similar_past_investigations</code>, <code>save_learnings</code>, <code>update_memory</code>, <code>list_charts</code>, <code>emit_table</code>, <code>code_exec</code>, <code>get_skill</code></td>
+<td><code>load_relevant_learnings</code>, <code>recall_similar_past_investigations</code>, <code>list_prompts</code>, <code>save_learnings</code>, <code>update_memory</code>, <code>list_charts</code>, <code>emit_table</code>, <code>code_exec</code>, <code>get_skill</code></td>
 </tr>
 <tr>
 <td>Skills</td>
@@ -1852,7 +1994,7 @@ ace.tool_learnings       — tool syntax error patterns keyed by tool_name
 <hr />
 <h3 id="user-insights-memory-user-insights">User Insights (<code>memory-user-insights</code>)</h3>
 <p><strong>Skill:</strong> <a href="https://github.com/neubirdai/falcon/blob/main/skills/memory-user-insights/SKILL.md"><code>skills/memory-user-insights/SKILL.md</code></a></p>
-<p>User insights are <strong>merged or inserted</strong> based on semantic similarity. The <code>trigger</code> field controls whether a preference is always returned or only returned on semantic match.</p>
+<p>User insights are <strong>merged or inserted</strong> based on semantic similarity. The raw row's <code>provenance</code> decides recall: explicit insights are always returned, inferred ones only on a semantic match.</p>
 <p><strong>For each raw <code>user_insights</code> row</strong> (excluding <code>[FORGET]</code> rows):</p>
 <ol>
 <li><strong>Deduplicate</strong> via <code>load_relevant_learnings(type="insight", include_raw=true)</code>:</li>
@@ -1917,7 +2059,6 @@ Memory Assimilation (MemoryAssimilator)
   │
   ├── User insights:
   │     ├── deduplicate via load_relevant_learnings (include_raw=true)
-  │     ├── set trigger=&quot;always&quot; for preferences only
   │     └── insert new or merge/modify existing
   │
   ├── Tool learnings:
@@ -1939,6 +2080,289 @@ Next investigation:
 <p><strong>Location:</strong> <a href="https://github.com/neubirdai/falcon/blob/main/internal/ai/learning_queue.go"><code>internal/ai/learning_queue.go</code></a></p>
 <p>A background worker pool (2 goroutines) that persists learnings from Falcon agents to ACE asynchronously. Each job carries a <code>project_uuid</code> because background sessions are not connected to a database session.</p>
 <hr />
+<h2 id="memory-v2-verified-notes">Memory v2: Verified Notes</h2>
+<p>Memory v2 keeps facts about where a project's data lives and how to read it, never diagnoses or one incident's details. Each fact is a claim with a Starlark program that re-tests it. A claim reaches later investigations only after its program has kept passing and MemoryClaimReviewer has accepted it, and it stops being shown when the program stops passing.</p>
+<h3 id="turning-it-on">Turning it on</h3>
+<p>A run has Memory v2 when all of these hold:</p>
+<ul>
+<li>The agent declares <code>memory: true</code> (<code>AgentDefinition.Memory</code>). Today that is every Laconic agent: <code>Laconic</code>, <code>Laconic55</code>, <code>L1Laconic</code>, <code>LaconicErgo</code>, <code>LaconicNemotron</code>, <code>LaconicGemini</code> and <code>LaconicGeneric</code>. A run that names its agent by uuid from Raven is matched through <code>agents.DeclaredMemory</code>.</li>
+<li>The project's ConfigCat setting <code>memoryV2</code> (<code>configcat.FlagMemoryV2</code>) turns a part on. It is JSON: <code>{"notes": true, "tool_hints": true, "serve": true}</code>.</li>
+<li>It is a top-level run with a project and with memory left on (<code>cfg.DisableMemory</code> off). A worker run never has it; the run it reports to owns the end-of-run pass.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it turns on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>notes</code></td>
+<td>The <code>memory</code> tool and the end-of-run pass that writes notes</td>
+</tr>
+<tr>
+<td><code>tool_hints</code></td>
+<td>The <code>save_tool_hint</code> tool in that pass. Hints are collected and verified but not shown to any run yet</td>
+</tr>
+<tr>
+<td><code>serve</code></td>
+<td>Served notes in the system prompt, and reading them with the <code>memory</code> tool during the run. Off by default: memory is then write-only, and the agent is told not to call the <code>memory</code> tool</td>
+</tr>
+</tbody>
+</table>
+<h3 id="notes-and-claims">Notes and claims</h3>
+<p>A note is one file, <code>/memories/&lt;name&gt;.md</code>, about one kind of data or one tool. The file is all YAML frontmatter:</p>
+<pre><code class="language-yaml">---
+name: splunk-error-logs
+description: Where checkout service error logs live in Splunk and the query that returns them fast
+metadata:
+  type: reference
+  source: splunk-prod
+claims:
+  - text: &quot;Checkout error logs are in index app_logs, sourcetype checkout:json; filter status=error.&quot;
+    evidence: call 7
+    program: |
+      r = call(&quot;splunk_search&quot;, query=&quot;search index=app_logs sourcetype=checkout:json status=error | head 5&quot;, earliest=ago(&quot;24h&quot;))
+      expect(any([&quot;checkout&quot; in x.get(&quot;service&quot;, &quot;&quot;) for x in r.rows]), &quot;no checkout errors in app_logs&quot;)
+---
+</code></pre>
+<ul>
+<li><code>evidence: call &lt;n&gt;</code> names the tool call in this run that showed the fact. Every citable tool result in a Memory v2 run starts with a label, <code>[call 7 · tool splunk_search]</code>, numbered per session so a follow-up never reuses a number.</li>
+<li>The program is Starlark run by ACE's <code>memprog</code>: <code>call("tool", ...)</code> returns <code>r</code> with <code>ok</code>, <code>text</code>, <code>json</code> and <code>rows</code>; <code>ago("24h")</code> gives a relative time; <code>expect(cond, "why")</code> fails the program.</li>
+<li><code>/memories/MEMORY.md</code> is the index, built from each note's name and description. Nothing writes it.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Note name</td>
+<td><code>^[a-z0-9][a-z0-9-]{0,79}$</code>, unique per project</td>
+</tr>
+<tr>
+<td>Description</td>
+<td>200 characters</td>
+</tr>
+<tr>
+<td>Claim text</td>
+<td>400 characters</td>
+</tr>
+<tr>
+<td>Claims per note</td>
+<td>12, and 4,000 characters for the description and every claim</td>
+</tr>
+<tr>
+<td>Program</td>
+<td>2,000 characters, at most 4 calls, 60 seconds, read-only tools only</td>
+</tr>
+<tr>
+<td>Notes per project</td>
+<td>40: falcon refuses a new note past that</td>
+</tr>
+</tbody>
+</table>
+<h3 id="writing-the-end-of-run-pass">Writing: the end-of-run pass</h3>
+<p>During the investigation the <code>memory</code> tool is read-only and <code>save_tool_hint</code> is refused. Notes are written once the run has finished and been saved to ACE, so its calls are there to check evidence against.</p>
+<pre><code class="language-mermaid">flowchart TD
+    DONE[&quot;Run finished and saved to ACE&quot;] --&gt; SKIP{&quot;Skip?&lt;br/&gt;memory v2 off · private session · cancelled ·&lt;br/&gt;fewer than 5 tool calls · ACE has no write tool&quot;}
+    SKIP --&gt;|yes| NONE[&quot;No pass&quot;]
+    SKIP --&gt;|no| FORK[&quot;Same system prompt, tools and history&lt;br/&gt;+ memory-extract.md with the index of existing notes&lt;br/&gt;(system turn, or user turn where the route refuses one)&quot;]
+    FORK --&gt; TURNS[&quot;Up to 2 turns, + 1 fix turn when a write was refused&lt;br/&gt;only memory (writes allowed) and save_tool_hint&lt;br/&gt;90 s, its own ACE session&quot;]
+    TURNS --&gt; PUT[&quot;memory_note_put / tool_hint_put&lt;br/&gt;(ACE checks each claim)&quot;]
+</code></pre>
+<ul>
+<li>The pass reuses the run's request, so the run's prompt cache covers it. It runs on the run's model.</li>
+<li>It is detached from the run's cancellation and counted in <code>pendingWork</code>, so a pod drain waits for it.</li>
+<li>It opens its own ACE session, so releasing the run's session, and the next prompt on a pooled agent, never waits for it.</li>
+<li>The pass sees each existing note's claims with their status, and a reason for each claim that is not served, so it can tell a wrong claim from one whose program only stopped passing.</li>
+</ul>
+<p>The pass's instruction is <a href="https://github.com/neubirdai/falcon/blob/main/prompt-sections/memory-extract.md"><code>prompt-sections/memory-extract.md</code></a>; the note format and rules every run sees are <a href="https://github.com/neubirdai/falcon/blob/main/prompt-sections/agent-memory.md"><code>prompt-sections/agent-memory.md</code></a>.</p>
+<h3 id="what-ace-checks-before-storing-a-claim">What ACE checks before storing a claim</h3>
+<p><code>memory_note_put</code> checks every claim. A claim that breaks a rule is left out and the rest of the note is stored; the reply names each left-out claim and why. A note needs at least one claim.</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Refused when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Evidence</td>
+<td>The cited call is not a recorded call of this run, or the program calls another tool</td>
+</tr>
+<tr>
+<td>Read-only</td>
+<td>The program calls a tool ACE does not mark read-only, or its query carries a write command</td>
+</tr>
+<tr>
+<td>Passes now</td>
+<td>The program fails when the note is written</td>
+</tr>
+<tr>
+<td>Hollow results</td>
+<td>The program still passes against its own answers with every value the text names removed and every number changed</td>
+</tr>
+<tr>
+<td>No absolute time</td>
+<td>The program holds a date or timestamp; it must use <code>ago()</code></td>
+</tr>
+<tr>
+<td>No pinned incident</td>
+<td>The program uses an id the text does not name</td>
+</tr>
+<tr>
+<td>Not redundant</td>
+<td>Every string literal of the program is already in a tool description, skill, insight or other note</td>
+</tr>
+</tbody>
+</table>
+<p>A rewrite keeps an unchanged claim's status: a claim is matched by a fingerprint of its text and program. A claim the rewrite omits is removed. Every write of a note is kept in <code>ace.memory_note_versions</code>.</p>
+<h3 id="claim-lifecycle">Claim lifecycle</h3>
+<pre><code class="language-mermaid">stateDiagram-v2
+    [*] --&gt; pending: stored by memory_note_put
+    pending --&gt; queued: passed on 2 days, tools used in 2 incidents
+    queued --&gt; served: reviewer accepts or narrows
+    queued --&gt; rejected: reviewer rejects
+    pending --&gt; expired: not served within 7 days
+    served --&gt; demoted: program failed 2 of its last 3 runs
+    served --&gt; dormant: unconfirmed 30 days, or past the 40-note cap
+    dormant --&gt; served: passes again, or fits under the cap
+</code></pre>
+<ul>
+<li>The daily verifier rejects a pending claim its run found on its first call of the evidence tool: it saves a later run nothing.</li>
+<li><code>queued</code> is not a stored status: a pending claim whose program passed (<code>g2_passed_at</code> set) and has no review yet is in the review queue.</li>
+<li>A served claim is shown only while its program passed in the last 24 hours. Otherwise it reads back as <code>stale</code>, also not a stored status, until it passes again.</li>
+<li>Program runs keep only their outcome, reason, and the calls' arguments and sizes (<code>ace.memory_program_runs</code>); no tool output is stored. After 30 days the daily pass deletes old runs (keeping each claim's 3 latest), re-runs, old note versions (keeping 5) and deleted notes.</li>
+</ul>
+<h3 id="memoryclaimreviewer">MemoryClaimReviewer</h3>
+<p><strong>Location:</strong> <a href="https://github.com/neubirdai/falcon/blob/main/agents/MemoryClaimReviewer.md"><code>agents/MemoryClaimReviewer.md</code></a></p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model</td>
+<td><code>claude-sonnet-5-5</code> (cost-capped at $3/run)</td>
+</tr>
+<tr>
+<td>Timeout</td>
+<td>15 minutes</td>
+</tr>
+<tr>
+<td>Tools</td>
+<td><code>get_skill</code>, <code>memory_recheck_run</code>, <code>memory_claims_for_review</code>, <code>memory_claim_review</code></td>
+</tr>
+<tr>
+<td>Skill</td>
+<td><a href="https://github.com/neubirdai/falcon/blob/main/skills/memory-claim-review/SKILL.md"><code>memory-claim-review</code></a></td>
+</tr>
+<tr>
+<td>Schedule</td>
+<td>merlin task <code>memory-claim-review</code>, every 6 hours per project. <strong>Off by default</strong>: the ConfigCat entry <code>merlinTaskOverrides</code> = <code>{"memory-claim-review":{"disabled":false}}</code> turns every project's schedule on</td>
+</tr>
+<tr>
+<td>Pre-execution hook</td>
+<td><code>CheckReviewerWork</code> skips the run when no claim is waiting and no re-check is due</td>
+</tr>
+</tbody>
+</table>
+<p>Each run:</p>
+<ol>
+<li><code>memory_recheck_run</code> re-runs each program that has not run in 20 hours (served claims first), and repeats the read-only calls behind pending tool hints. It returns counts only.</li>
+<li><code>memory_claims_for_review</code> returns queued claims: text, program, its last 3 runs and a summary of how often it passed.</li>
+<li><code>memory_claim_review</code> records one verdict per claim:<ul>
+<li><strong>accept</strong>: the program's <code>expect</code>s cover every fact in the text.</li>
+<li><strong>narrow</strong>: part of the text is unshown; the new text may only drop or qualify words, never add a fact.</li>
+<li><strong>reject</strong>: one incident's details, a diagnosis, "no data" from one query, or a restatement of a tool's description.</li>
+</ul>
+</li>
+</ol>
+<h3 id="serving">Serving</h3>
+<p>With <code>serve</code> on, the <code>agent_memory</code> section is built once at the start of the run and frozen for it. It holds the rules from <code>agent-memory.md</code> and an index of the project's served notes, most recently confirmed first:</p>
+<pre><code class="language-text">## Project memory
+
+- /memories/splunk-error-logs.md — Where checkout service error logs live in Splunk and the query that returns them fast
+- /memories/k8s-namespaces.md — Which cluster and namespace each service runs in
+</code></pre>
+<ul>
+<li>The index comes from <code>memory_note_list</code> (status <code>served</code>, limit 40) and stops at 24,000 characters.</li>
+<li>Claims are not in the prompt. The agent opens a note with the <code>memory</code> tool's <code>view</code> command, which shows only its served claims.</li>
+<li>If listing the notes fails, the run starts without them.</li>
+</ul>
+<h3 id="tool-hints">Tool hints</h3>
+<p><code>save_tool_hint</code> stores a call form that failed and the form that replaced it, both from this run: <code>tool_name</code>, <code>bad_form</code>, <code>good_form</code>, the two calls, and a check for each. The bad check must select the bad call and show it failing; the good check must select the good call and show it working. ACE stores hints in <code>ace.tool_hints</code>, one per project, tool and bad form, so a later hint for the same bad form replaces the earlier one. A hint is verified against later recorded calls and the reviewer's re-runs, and a pending hint expires after 7 days. Hints are not shown to any run yet; at most 5 per tool will be.</p>
+<h3 id="ace-tables-and-tools">ACE tables and tools</h3>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ace.memory_notes</code></td>
+<td>One row per note: name, description, source, version, <code>last_confirmed_at</code></td>
+</tr>
+<tr>
+<td><code>ace.memory_claims</code></td>
+<td>Claims: text, program, evidence, fingerprint, status and <code>status_reason</code>, review</td>
+</tr>
+<tr>
+<td><code>ace.memory_note_versions</code></td>
+<td>Every write of a note</td>
+</tr>
+<tr>
+<td><code>ace.memory_program_runs</code></td>
+<td>Each run of a claim's program, without output</td>
+</tr>
+<tr>
+<td><code>ace.tool_hints</code></td>
+<td>Tool hints and their checks</td>
+</tr>
+<tr>
+<td><code>ace.memory_rechecks</code></td>
+<td>The reviewer's re-runs of pending hints' calls, without output</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>memory_note_list</code>, <code>memory_note_get</code>, <code>memory_note_put</code>, <code>memory_note_rename</code>, <code>memory_note_delete</code>, <code>tool_hint_put</code></td>
+<td>falcon's <code>memory</code> and <code>save_tool_hint</code> tools. On ACE's internal endpoint only, so a desktop falcon has none</td>
+</tr>
+<tr>
+<td><code>memory_recheck_run</code>, <code>memory_claims_for_review</code>, <code>memory_claim_review</code></td>
+<td>MemoryClaimReviewer</td>
+</tr>
+</tbody>
+</table>
+<h3 id="known-limits">Known limits</h3>
+<ul>
+<li>The index lists at most 40 notes, and stops at the first line that would pass 24,000 characters.</li>
+<li>Nothing stops two notes on the same topic under different names.</li>
+<li><code>last_read_at</code> exists on <code>ace.memory_notes</code> but is not written, so unread notes are never removed.</li>
+<li>The absolute-time check also refuses a 10- to 13-digit id, such as an AWS account or Confluence page id.</li>
+<li>Tool hints are collected but not served.</li>
+</ul>
+<hr />
 <h2 id="key-design-decisions">Key Design Decisions</h2>
 <p><strong>Strict project isolation</strong> — All queries use <code>project_uuid = $N</code> with no cross-project fallback. Removed in <a href="https://github.com/neubirdai/ace/pull/276">#276</a> was the <code>IN ($projectUUID, '')</code> pattern that had allowed org-wide system records.</p>
 <p><strong>Soft deletes everywhere</strong> — <code>deleted_at</code> timestamps preserve audit history and allow undo. Queries always filter <code>WHERE deleted_at IS NULL</code>.</p>
@@ -1946,7 +2370,7 @@ Next investigation:
 <p><strong>Assimilation idempotence</strong> — SQL learnings upsert by <code>schema_table_type</code> (one record per table). <code>assimilated_at</code> prevents the same raw row from being processed twice.</p>
 <p><strong>Hybrid search with graceful degradation</strong> — Vector + text search combined via RRF for user insight types. Falls back to keyword-only search if the embedder is unavailable.</p>
 <p><strong>Multi-source merge tracking</strong> — <code>source_ids TEXT[]</code> links each assimilated record back to its raw sources, enabling safe cascade deletes and transparent lineage.</p>
-<p><strong>Always-trigger preferences</strong> — User insights of subtype <code>preference</code> are tagged <code>trigger="always"</code> so they are returned on every <code>load_relevant_learnings</code> call, regardless of semantic similarity. Other subtypes are returned only when the query matches.</p>
+<p><strong>Explicit insights always load</strong> — An insight the user stated (<code>provenance = "explicit"</code>) is returned on every <code>load_relevant_learnings</code> call, regardless of semantic similarity. Inferred insights are returned only when the query matches.</p>
 <hr />
 <h2 id="key-files">Key Files</h2>
 <h3 id="ace-go-backend">ACE (Go backend)</h3>
@@ -2063,11 +2487,62 @@ Next investigation:
 </tr>
 <tr>
 <td><a href="https://github.com/neubirdai/falcon/blob/main/internal/jobrunner/hooks_memory.go"><code>internal/jobrunner/hooks_memory.go</code></a></td>
-<td>Pre-execution hook (skip if no pending learnings)</td>
+<td>Pre-execution hooks: skip when no learnings are pending, or no claim is waiting for review</td>
 </tr>
 <tr>
-<td><a href="https://github.com/neubirdai/incident-ai/blob/main/manager/tasks.go"><code>../incident-ai/manager/tasks.go</code></a></td>
-<td>Scheduled task definition (6h cron per project)</td>
+<td><a href="https://github.com/neubirdai/merlin/blob/main/manager/tasks.go"><code>merlin/manager/tasks.go</code></a></td>
+<td>Scheduled tasks: <code>memory-assimilation</code> and <code>memory-claim-review</code> (6h cron per project)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="memory-v2">Memory v2</h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/neubirdai/falcon/blob/main/internal/ai/memory_v2.go"><code>internal/ai/memory_v2.go</code></a></td>
+<td><code>memory</code> and <code>save_tool_hint</code> tools, call labels, the <code>agent_memory</code> section and its index</td>
+</tr>
+<tr>
+<td><a href="https://github.com/neubirdai/falcon/blob/main/internal/ai/memory_v2_fork.go"><code>internal/ai/memory_v2_fork.go</code></a></td>
+<td>The end-of-run pass</td>
+</tr>
+<tr>
+<td><a href="https://github.com/neubirdai/falcon/blob/main/prompt-sections/agent-memory.md"><code>prompt-sections/agent-memory.md</code></a></td>
+<td>Note format and rules</td>
+</tr>
+<tr>
+<td><a href="https://github.com/neubirdai/falcon/blob/main/prompt-sections/memory-extract.md"><code>prompt-sections/memory-extract.md</code></a></td>
+<td>The end-of-run pass's instruction</td>
+</tr>
+<tr>
+<td><a href="https://github.com/neubirdai/falcon/blob/main/agents/MemoryClaimReviewer.md"><code>agents/MemoryClaimReviewer.md</code></a></td>
+<td>MemoryClaimReviewer agent definition</td>
+</tr>
+<tr>
+<td><a href="https://github.com/neubirdai/falcon/blob/main/skills/memory-claim-review/SKILL.md"><code>skills/memory-claim-review/SKILL.md</code></a></td>
+<td>Review rules</td>
+</tr>
+<tr>
+<td><a href="https://github.com/neubirdai/ace/blob/main/store/migrations/20261210000000_memory_v2.up.sql"><code>ace/store/migrations/20261210000000_memory_v2.up.sql</code></a></td>
+<td>Tables and the status lifecycle</td>
+</tr>
+<tr>
+<td><a href="https://github.com/neubirdai/ace/blob/main/store/memory_v2_program.go"><code>ace/store/memory_v2_program.go</code></a></td>
+<td>When a claim moves between statuses</td>
+</tr>
+<tr>
+<td><a href="https://github.com/neubirdai/ace/tree/main/tools/memory_v2"><code>ace/tools/memory_v2/</code></a></td>
+<td>Note, hint, re-check and review MCP tools; write-time checks</td>
+</tr>
+<tr>
+<td><a href="https://github.com/neubirdai/ace/blob/main/memprog/memprog.go"><code>ace/memprog/memprog.go</code></a></td>
+<td>Starlark program runner and its limits</td>
 </tr>
 </tbody>
 </table>
